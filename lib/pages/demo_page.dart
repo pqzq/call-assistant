@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../widgets/app_sheet.dart';
+
 import '../widgets/page_title.dart';
 
 import '../services/prompt_link.dart';
@@ -111,17 +113,13 @@ class _DemoPageState extends State<DemoPage> {
       _toast('没有可用模型');
       return;
     }
-    final chosen = await showModalBottomSheet<String>(
+    final chosen = await showAppSheet<String>(
       context: context,
-      showDragHandle: true,
       builder: (sheetContext) => SafeArea(
         child: ListView(
           shrinkWrap: true,
           children: <Widget>[
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
-              child: Text('选择数字人模型', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-            ),
+            const AppSheetTitle('选择数字人模型'),
             for (final model in models)
               ListTile(
                 title: Text(

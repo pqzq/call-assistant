@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../widgets/app_sheet.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../services/asr_recognizer.dart';
@@ -80,17 +82,13 @@ class _PromptPageState extends State<PromptPage> {
       AppToast.error(context, '没有可用模型');
       return;
     }
-    final chosen = await showModalBottomSheet<String>(
+    final chosen = await showAppSheet<String>(
       context: context,
-      showDragHandle: true,
       builder: (sheetContext) => SafeArea(
         child: ListView(
           shrinkWrap: true,
           children: <Widget>[
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
-              child: Text('选择数字人模型', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-            ),
+            const AppSheetTitle('选择数字人模型'),
             for (final model in models)
               ListTile(
                 title: Text(_modelLabel(model), maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -1377,9 +1375,8 @@ class _PromptPageState extends State<PromptPage> {
     }
     // 先广播一次查询，让对端立刻回应（不等下一个 5 秒心跳）
     link.connectToDialer();
-    showModalBottomSheet<void>(
+    showAppSheet<void>(
       context: context,
-      showDragHandle: true,
       builder: (sheetContext) => ListenableBuilder(
         listenable: link,
         builder: (context, _) {
@@ -1489,9 +1486,8 @@ class _PromptPageState extends State<PromptPage> {
     var elapsed = Duration.zero;
     Timer? ticker;
 
-    await showModalBottomSheet<void>(
+    await showAppSheet<void>(
       context: context,
-      showDragHandle: true,
       isDismissible: false,
       builder: (sheetContext) => StatefulBuilder(
         builder: (context, setSheetState) {
@@ -1622,21 +1618,14 @@ class _PromptPageState extends State<PromptPage> {
     required String Function(T) descOf,
     required String Function(T) urlOf,
   }) {
-    showModalBottomSheet<void>(
+    showAppSheet<void>(
       context: context,
-      showDragHandle: true,
       builder: (sheetContext) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-              child: Text(
-                title,
-                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-              ),
-            ),
+            AppSheetTitle(title),
             const Padding(
               padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: Text(

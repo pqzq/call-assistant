@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+
+import '../widgets/app_sheet.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -257,9 +259,8 @@ class _RecordListPageState extends State<RecordListPage> {
       await _dialEntry(phones.first, row);
       return;
     }
-    final chosen = await showModalBottomSheet<PhoneEntry>(
+    final chosen = await showAppSheet<PhoneEntry>(
       context: context,
-      showDragHandle: true,
       builder: (sheetContext) => _NumberPickerSheet(
         title: '选择要拨打的号码',
         phones: phones,
@@ -507,15 +508,16 @@ class _RecordListPageState extends State<RecordListPage> {
   void _showRowDetail(int row, List<CellField> fields, List<PhoneEntry> phones) {
     final titleIndex = _titleIndexOf(fields);
     final name = titleIndex >= 0 ? fields[titleIndex].value.trim() : '第 ${row + 1} 行';
-    showModalBottomSheet<void>(
+    showAppSheet<void>(
       context: context,
-      showDragHandle: true,
       isScrollControlled: true,
       builder: (sheetContext) => SafeArea(
         // 内容自适应高度：内容少时弹窗就矮，不会留大片空白；
         // 内容多时最多占 80% 并可滚动
         child: Padding(
-          padding: const EdgeInsets.only(top: 36),
+          // showDragHandle 已经占了约 22px，原来再加 36 会让内容整体偏下，
+          // 和别的弹窗（顶部 0）不在一个视觉基线上
+          padding: const EdgeInsets.only(top: 4),
           child: ConstrainedBox(
             constraints: BoxConstraints(
               maxHeight: MediaQuery.of(sheetContext).size.height * 0.8,
@@ -827,13 +829,7 @@ class _NumberPickerSheet extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-            child: Text(
-              title,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-            ),
-          ),
+          AppSheetTitle(title),
           Flexible(
             child: ListView.separated(
               shrinkWrap: true,

@@ -4,6 +4,7 @@ import '../services/app_navigator.dart';
 import '../services/live2d_service.dart';
 import '../services/prompt_link.dart';
 import 'app_toast.dart';
+import 'app_sheet.dart';
 import 'confirm_dialog.dart';
 
 /// 数字人模型选择弹窗（手机端「切换模型」与桌面左栏共用）
@@ -36,9 +37,8 @@ class ModelPickerSheet {
     if (navigator == null) return null;
     _visible = true;
     try {
-      return await showModalBottomSheet<String>(
+      return await showAppSheet<String>(
         context: navigator.context,
-        showDragHandle: true,
         builder: (sheetContext) => _ModelList(
           link: link,
           models: models,
@@ -91,10 +91,7 @@ class _ModelList extends StatelessWidget {
       child: ListView(
         shrinkWrap: true,
         children: <Widget>[
-          const Padding(
-            padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
-            child: Text('选择数字人模型', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-          ),
+          const AppSheetTitle('选择数字人模型'),
           for (final model in models)
             ListTile(
               title: Text(labelOf(model), maxLines: 1, overflow: TextOverflow.ellipsis),
