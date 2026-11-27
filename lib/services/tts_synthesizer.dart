@@ -389,24 +389,37 @@ class TtsSynthesizer {
       return null;
     }
 
-    // ⚠️ 关键：sherpa-onnx 的 xxxModelConfig::Validate() 用 **exit(-1)** 报错。
+    // ⚠️ 关键：sherpa-onnx 三种 TTS config 的 Validate() 都用 **exit(-1)** 报错。
     // 在 Android 上 exit(-1) 就是「进程被 kill」，用户看到的是**闪退**，
     // Dart 层的 try/catch 根本拦不住。
-    // 而 OfflineTtsKokoroModelConfig 的所有字符串字段默认都是空串 ''，
+    // 而这些 config 的所有字符串字段默认都是空串 ''，
     // detectModel 找不到对应文件时就传空串进去 -> Validate 失败 -> exit(-1)。
-    // 所以在调 native 之前必须自己校验，缺字段就直接返回 null。
-    if (files.arch == TtsArch.kokoro) {
-      final missing = <String>[
-        if (files.model.isEmpty) 'model.onnx',
-        if (files.voices.isEmpty) 'voices.bin',
-        if (files.tokens.isEmpty) 'tokens.txt',
-        if (files.dataDir.isEmpty) 'espeak-ng-data/',
-      ];
-      if (missing.isNotEmpty) {
-        _lastError = 'Kokoro 模型缺少 ${missing.join('、')}'
-            '（模型目录：${_modelDir ?? '未知'}）';
-        return null;
-      }
+    //
+    // 之前只校验了 Kokoro，VITS / Matcha 照样会崩（小米 15 Pro 就是这么闪退的）。
+    // 现在三种架构统一在调 native 之前检查，缺字段直接返回 null。
+    final missing = <String>[
+      if (files.model.isEmpty) 'model.onnx',
+      if (files.tokens.isEmpty) 'tokens.txt',
+    ];
+    switch (files.arch) {
+      case TtsArch.matcha:
+        // Matcha 是「声学模型 + 独立声码器」，少了 vocoder 组不成完整模型
+        if (files.vocoder.isEmpty) missing.add('vocoder.onnx（Matcha 必需）');
+      case TtsArch.kokoro:
+        // Kokoro 靠 voices.bin 选音色
+        if (files.voices.isEmpty) missing.add('voices.bin（Kokoro 必需）');
+      case TtsArch.vits:
+        break;
+    }
+    // 音素化资源：espeak-ng-data（dataDir）和 lexicon 至少要有一个，
+    // 否则 native 里算不出音素，Validate 一样会 exit(-1)
+    if (files.dataDir.isEmpty && files.lexicon.isEmpty) {
+      missing.add('espeak-ng-data/ 或 lexicon*.txt（音素化需要其一）');
+    }
+    if (missing.isNotEmpty) {
+      _lastError = '${files.arch.name} 模型缺少 ${missing.join('、')}'
+          '（模型目录：${_modelDir ?? '未知'}）';
+      return null;
     }
 
     if (!_bindingsReady) {
