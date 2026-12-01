@@ -1685,6 +1685,21 @@ class _PromptPageState extends State<PromptPage> {
               const Text('运行日志', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
               const Spacer(),
               if (logs.isNotEmpty)
+                IconButton(
+                  icon: const Icon(Icons.save_alt, size: 18),
+                  tooltip: '导出日志',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () async {
+                    final path = await _link.exportLogs();
+                    if (!mounted) return;
+                    if (path == null) {
+                      AppToast.error(context, '导出失败');
+                    } else {
+                      AppToast.show(context, '已导出：${path.split(RegExp(r'[\\/]')).last}');
+                    }
+                  },
+                ),
+              if (logs.isNotEmpty)
                 TextButton(
                   onPressed: _link.clearLogs,
                   child: const Text('清空', style: TextStyle(fontSize: 12)),

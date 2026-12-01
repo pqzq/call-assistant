@@ -1845,7 +1845,89 @@ class PromptLink extends ChangeNotifier {
   void _log(String message, {bool important = false}) {
     _logs.add(PromptLog(DateTime.now(), message, important: important));
     if (_logs.length > 60) _logs.removeAt(0);
+    _writeLogToFile(message);
     notifyListeners();
+  }
+
+  // ---- 日志落盘 ----
+  //
+  // 内存里只留最近 60 条给界面看；完整记录按天写文件 —— native 崩溃
+  // （SIGSEGV / exit(-1)）会连进程一起带走，内存日志查不到。
+  static final StringBuffer _logBuffer = StringBuffer();
+  static Timer? _logFlushTimer;
+  static bool _logCleanupDone = false;
+
+  void _writeLogToFile(String message) {
+    if (!_logCleanupDone) {
+      _logCleanupDone = true;
+      unawaited(_cleanOldLogs());
+    }
+    _logBuffer.write('${DateTime.now().toIso8601String()}  $message\n');
+    // 攒 2 秒再落盘，避免每条日志都开关一次文件
+    _logFlushTimer ??= Timer(const Duration(seconds: 2), () {
+      _logFlushTimer = null;
+      unawaited(flushLogBuffer());
+    });
+  }
+
+  /// 把缓冲里的日志写入文件（导出、退出前也会主动调）
+  Future<void> flushLogBuffer() async {
+    if (_logBuffer.isEmpty) return;
+    final text = _logBuffer.toString();
+    _logBuffer.clear();
+    try {
+      final dir = AppPaths.logsDir;
+      if (!dir.existsSync()) dir.createSync(recursive: true);
+      final day = DateTime.now().toIso8601String().substring(0, 10);
+      await File('${dir.path}/prompt_link_$day.log')
+          .writeAsString(text, mode: FileMode.append, flush: true);
+    } catch (_) {
+      // 写日志失败不能影响业务
+    }
+  }
+
+  /// 只保留最近 7 天的日志
+  Future<void> _cleanOldLogs() async {
+    try {
+      final dir = AppPaths.logsDir;
+      if (!dir.existsSync()) return;
+      final cutoff = DateTime.now().subtract(const Duration(days: 7));
+      for (final f in dir.listSync()) {
+        if (f is File &&
+            f.path.endsWith('.log') &&
+            f.lastModifiedSync().isBefore(cutoff)) {
+          f.deleteSync();
+        }
+      }
+    } catch (_) {
+      // 清理失败无所谓
+    }
+  }
+
+  /// 把落盘的日志合并导出成一个文件，返回路径（失败返回 null）
+  Future<String?> exportLogs() async {
+    try {
+      await flushLogBuffer();
+      final dir = AppPaths.logsDir;
+      if (!dir.existsSync()) dir.createSync(recursive: true);
+      final buf = StringBuffer();
+      final files = dir
+          .listSync()
+          .whereType<File>()
+          .where((f) => f.path.endsWith('.log') && !f.path.contains('export_'))
+          .toList()
+        ..sort((a, b) => a.path.compareTo(b.path));
+      for (final f in files) {
+        buf.write(await f.readAsString());
+      }
+      final out = File(
+        '${dir.path}/export_${DateTime.now().millisecondsSinceEpoch}.log',
+      );
+      await out.writeAsString(buf.toString());
+      return out.path;
+    } catch (_) {
+      return null;
+    }
   }
 
   void clearLogs() {
@@ -1856,6 +1938,8 @@ class PromptLink extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    // 正常退出时把缓冲的日志刷掉（native 崩溃时来不及，只能靠 2 秒定时器）
+    unawaited(flushLogBuffer());
     _mouthTimer?.cancel();
     _link.close();
     if (_systemTtsAvailable) {

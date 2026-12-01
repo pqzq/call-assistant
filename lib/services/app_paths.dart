@@ -35,6 +35,12 @@ class AppPaths {
 
   static Directory get live2dDir => Directory('${root.path}/live2d');
   static Directory get audioDir => Directory('${root.path}/audio');
+
+  /// 运行日志（按天落盘，保留 7 天）
+  ///
+  /// 内存里的日志只留最近 60 条给界面看；native 崩溃（如 TTS 的 SIGSEGV）
+  /// 会连进程一起带走，只有落盘的才能事后查。
+  static Directory get logsDir => Directory('${root.path}/logs');
   static Directory get sherpaTtsDir => Directory('${root.path}/sherpa/tts');
   static Directory get sherpaAsrDir => Directory('${root.path}/sherpa/asr');
 
