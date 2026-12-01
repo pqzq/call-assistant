@@ -5,7 +5,14 @@ import 'dart:typed_data';
 import 'package:archive/archive_io.dart';
 import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
 
+import 'package:shared_preferences/shared_preferences.dart';
+
 import 'app_paths.dart';
+
+/// TTS 语言设置键（「端侧语音合成」卡片的切换器也读写这个 key）
+///
+/// 只对 Kokoro 多语言模型有意义：sherpa 按它拼 `lexicon-<lang>.txt`。
+const String kTtsLangKey = 'prompt_tts_lang';
 
 /// 端侧 TTS：用 sherpa-onnx 把开场白文本合成成 wav，播放端直接播音视频文件，
 /// 避免依赖系统 TTS 引擎（很多定制 ROM 不对第三方开放）与播报时的合成延迟。
@@ -119,7 +126,15 @@ class TtsSynthesizer {
 
       // ⚠️ lang 决定 sherpa 内部拼哪个 lexicon 文件（lexicon-<lang>.txt）。
       // 空串会拼成 lexicon-.txt -> fopen 失败 -> 空指针解引用 -> SIGSEGV（闪退）。
-      // 所以必须有确定值：lang.txt 优先，没有就按本项目的场景默认中文。
+      // 优先级：设置里选的 > 模型目录的 lang.txt > 默认中文
+      if (lang.isEmpty) {
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          lang = prefs.getString(kTtsLangKey) ?? '';
+        } catch (_) {
+          // 读不到就继续往下走默认值
+        }
+      }
       if (lang.isEmpty) lang = 'zh';
 
       // lexicon：Kokoro 多语言包是 lexicon-zh.txt / lexicon-us-en.txt 这类命名，

@@ -7,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 import '../widgets/app_sheet.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'package:shared_preferences/shared_preferences.dart';
+
 import '../services/asr_recognizer.dart';
 import '../services/tts_synthesizer.dart';
 import '../services/voice_recorder.dart';
@@ -831,6 +833,8 @@ class _PromptPageState extends State<PromptPage> {
           ),
           if (ready) ...<Widget>[
             const SizedBox(height: 8),
+            const _TtsLangChips(),
+            const SizedBox(height: 6),
             Text(
               _link.ttsModelDir ?? '',
               maxLines: 1,
@@ -1777,6 +1781,65 @@ class _PromptPageState extends State<PromptPage> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// 合成语言选择（只影响 Kokoro 多语言模型选哪个 lexicon）
+///
+/// 语言变了必须重新 detectModel —— lang 决定 sherpa 拼哪个 `lexicon-<lang>.txt`，
+/// 不重识别的话还是会用旧的那个。
+class _TtsLangChips extends StatefulWidget {
+  const _TtsLangChips();
+
+  @override
+  State<_TtsLangChips> createState() => _TtsLangChipsState();
+}
+
+class _TtsLangChipsState extends State<_TtsLangChips> {
+  String _lang = 'zh';
+
+  @override
+  void initState() {
+    super.initState();
+    SharedPreferences.getInstance().then((p) {
+      if (!mounted) return;
+      setState(() => _lang = p.getString(kTtsLangKey) ?? 'zh');
+    });
+  }
+
+  Future<void> _pick(String code) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(kTtsLangKey, code);
+    await TtsSynthesizer.instance.detectModel();
+    if (!mounted) return;
+    setState(() => _lang = code);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: <Widget>[
+        const Text('合成语言',
+            style: TextStyle(fontSize: 12, color: Colors.black54)),
+        const SizedBox(width: 8),
+        for (final e in const <(String, String)>[
+          ('zh', '中文'),
+          ('en', '英文'),
+          ('ja', '日文'),
+        ])
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: ChoiceChip(
+              label: Text(e.$2, style: const TextStyle(fontSize: 11)),
+              selected: _lang == e.$1,
+              visualDensity: VisualDensity.compact,
+              onSelected: (v) {
+                if (v) _pick(e.$1);
+              },
+            ),
+          ),
+      ],
     );
   }
 }
