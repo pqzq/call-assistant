@@ -225,10 +225,9 @@ packages:
   flutter_live2d:
     dependency: "direct main"
     description:
-      name: flutter_live2d
-      sha256: "0de86420758951c3be961ea05b0ec8e96f9e267355008ef0f7985ddc5fcd5d6d"
-      url: "https://pub.dev"
-    source: hosted
+      path: "plugins/flutter_live2d"
+      relative: true
+    source: path
     version: "1.0.2"
   flutter_live2d_windows:
     dependency: "direct main"

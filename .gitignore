@@ -62,3 +62,6 @@ app.*.map.json
 /.tmp_cubism_sdk/
 /.tmp_glew/
 /tool/_patch_backup/
+
+# CMake 构建缓存（flutter_live2d 是 path 依赖，每次构建都会在 plugins/ 下生成）
+.cxx/
