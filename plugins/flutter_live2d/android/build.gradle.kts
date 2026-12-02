@@ -1,21 +1,15 @@
 group = "com.linh18nd.flutter_live2d"
 version = "1.0.2"
 
-buildscript {
-    val kotlinVersion = "2.2.20"
-    repositories {
-        google()
-        mavenCentral()
-    }
-
-    dependencies {
-        classpath("com.android.tools.build:gradle:8.11.1")
-        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlinVersion")
-    }
-}
+// ⚠️ 不要在这里写 buildscript { classpath(AGP) }：
+// 这个插件是 path 依赖（plugins/flutter_live2d），插件版本由根项目的
+// android/settings.gradle.kts 统一提供（AGP 9.1.1 / Kotlin 2.4.0）。
 
 allprojects {
     repositories {
+        // 与根项目一致：国内镜像优先
+        maven { url = uri("https://mirrors.cloud.tencent.com/nexus/repository/maven-public/") }
+        maven { url = uri("https://repo.huaweicloud.com/repository/maven/") }
         google()
         mavenCentral()
     }
@@ -26,27 +20,15 @@ plugins {
     id("kotlin-android")
 }
 
+// AGP 9 的新 DSL（android.newDsl=true）：
+// 老写法里的 kotlinOptions / sourceSets.java.srcDirs 已被标成 error，这里按新方式写。
 android {
     namespace = "com.linh18nd.flutter_live2d"
-
     compileSdk = 36
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
-    }
-
-    kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_17.toString()
-    }
-
-    sourceSets {
-        getByName("main") {
-            java.srcDirs("src/main/kotlin")
-        }
-        getByName("test") {
-            java.srcDirs("src/test/kotlin")
-        }
     }
 
     defaultConfig {
@@ -72,26 +54,20 @@ android {
         }
     }
 
-    packagingOptions {
+    packaging {
         jniLibs {
             keepDebugSymbols += setOf("**/*.so")
         }
     }
 
-    testOptions {
-        unitTests {
-            isIncludeAndroidResources = true
-            all {
-                it.useJUnitPlatform()
+    // 不再写 sourceSets { java.srcDirs("src/main/kotlin") }：
+    // Kotlin 插件默认就认 src/main/kotlin，新 DSL 里 srcDirs 已被 directories 取代
+}
 
-                it.outputs.upToDateWhen { false }
-
-                it.testLogging {
-                    events("passed", "skipped", "failed", "standardOut", "standardError")
-                    showStandardStreams = true
-                }
-            }
-        }
+// AGP 9 移除了 android { kotlinOptions }，改在顶层 kotlin 扩展里设
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
     }
 }
 
