@@ -65,3 +65,8 @@ app.*.map.json
 
 # CMake 构建缓存（flutter_live2d 是 path 依赖，每次构建都会在 plugins/ 下生成）
 .cxx/
+
+# Gradle 构建产物与缓存（flutter_live2d 是 path 依赖，会在插件目录里生成）
+android/build/
+plugins/*/android/build/
+plugins/*/android/.gradle/
