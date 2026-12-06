@@ -26,9 +26,15 @@ subprojects {
     // Flutter 应用构建不会跑插件的单元测试，这里统一关掉。
     afterEvaluate {
         plugins.withId("com.android.library") {
-            extensions.configure<com.android.build.api.dsl.LibraryExtension>("android") {
-                testOptions.unitTests.isIncludeAndroidResources = false
-            }
+            // 必须显式构造 Action：Kotlin 2.4 下尾随 lambda 不再自动做 SAM 转换，
+            // 直接写 extensions.configure<T>("android") { } 会报
+            // "Argument type mismatch: actual type is '() -> Unit'"。
+            extensions.configure(
+                com.android.build.api.dsl.LibraryExtension::class.java,
+                org.gradle.api.Action<com.android.build.api.dsl.LibraryExtension> {
+                    testOptions.unitTests.isIncludeAndroidResources = false
+                },
+            )
         }
     }
 }
