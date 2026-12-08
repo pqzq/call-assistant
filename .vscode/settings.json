@@ -1,0 +1,19 @@
+{
+  // VS Code 的 Gradle for Java 扩展（vscjava.vscode-gradle）会自动扫描工作区里
+  // 所有 build.gradle / build.gradle.kts，把 plugins/flutter_live2d/android
+  // 当成一个**独立的 Gradle 项目**导入。
+  //
+  // 但它是 Flutter 插件的 android 目录：只在 `flutter build` 时由 Flutter 的
+  // 插件加载器动态 include 成根项目的子项目（:flutter_live2d），
+  // 那时用的是根项目 android/settings.gradle.kts 里的 pluginManagement。
+  //
+  // 扩展独立导入时拿不到 AGP 版本，就会在输出面板反复刷：
+  //   Plugin [id: 'com.android.library'] was not found
+  //   - Plugin Repositories (plugin dependency must include a version number for this source)
+  //
+  // 这个报错**不影响 flutter build apk**，纯属扩展的噪音。
+  // Flutter 项目不需要 Gradle 扩展管理构建，关掉自动检测即可。
+  "gradle.autoDetect": "off",
+  "gradle.nestedProjects": false,
+  "gradle.projectOpenBehavior": "Never"
+}
