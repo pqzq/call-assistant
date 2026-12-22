@@ -160,9 +160,13 @@ Directory? _locatePlugin() {
       final map = p as Map<String, dynamic>;
       if (map['name'] != _pluginName) continue;
       final rootUri = map['rootUri'] as String? ?? '';
+      // ⚠️ rootUri 是**相对 package_config.json 所在目录**（.dart_tool/）的，
+      // 不是相对项目根。用 Directory.current 拼会拼成 D:/test/flutter/plugins/...
+      // 找不到目录 -> 回退到 pub cache -> 而 path 依赖时 pub cache 里没有这个包，
+      // CI 直接失败（exit 1）。
       final resolved = rootUri.startsWith('file://')
           ? Uri.parse(rootUri).toFilePath()
-          : '${Directory.current.path}/$rootUri';
+          : '${configFile.parent.path}/$rootUri';
       final dir = Directory(resolved);
       if (dir.existsSync()) return dir;
     }

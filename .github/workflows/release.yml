@@ -36,7 +36,7 @@ jobs:
       - name: 配置 Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.50.1'
+          flutter-version: '3.50.3'
           channel: stable
           # 关掉缓存：Free 私有仓库只有 500MB storage，
           # 一份 Flutter SDK 缓存就要 1GB+（ubuntu / windows 各一份）。
@@ -106,7 +106,7 @@ jobs:
       - name: 配置 Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.50.1'
+          flutter-version: '3.50.3'
           channel: stable
           # 关掉缓存：Free 私有仓库只有 500MB storage，
           # 一份 Flutter SDK 缓存就要 1GB+（ubuntu / windows 各一份）。
@@ -216,7 +216,7 @@ jobs:
       - name: 配置 Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.50.1'
+          flutter-version: '3.50.3'
           channel: stable
           # 关掉缓存：Free 私有仓库只有 500MB storage，
           # 一份 Flutter SDK 缓存就要 1GB+（ubuntu / windows 各一份）。
@@ -242,8 +242,8 @@ jobs:
       - name: 安装依赖
         run: flutter pub get
 
-      - name: 给 flutter_live2d 打本地补丁
-        # 上游 1.0.2 有两个 bug：CubismFramework 在无 GL context 线程初始化、
+      - name: 校验标签版本与 pubspec 版本一致
+        id: version
         shell: bash
         run: |
           TAG_VERSION="${GITHUB_REF_NAME#v}"
@@ -283,11 +283,69 @@ jobs:
           if-no-files-found: error
 
   # ============================================================
+  # 构建 iOS（未签名）
+  #
+  # public 仓库的 macOS runner 免费，所以用 macos-latest（私有仓库要 10x 倍率）
+  # ============================================================
+  release-ios:
+    name: 构建 iOS（未签名）
+    needs: ci
+    runs-on: macos-latest
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 配置 Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+          cache: false
+
+      - name: 安装依赖
+        run: flutter pub get
+
+      - name: 校验标签版本与 pubspec 版本一致
+        id: version
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          PUB_VERSION=$(grep -E '^version:' pubspec.yaml | head -n1 | sed -E 's/^version:[[:space:]]*([^ +]+).*/\1/')
+          echo "标签版本: $TAG_VERSION   pubspec 版本: $PUB_VERSION"
+          if [ "$TAG_VERSION" != "$PUB_VERSION" ]; then
+            echo "::error::标签 v$TAG_VERSION 与 pubspec.yaml 版本 $PUB_VERSION 不一致，请先修改 pubspec.yaml 的 version 再打标签"
+            exit 1
+          fi
+          echo "APP_VERSION=$PUB_VERSION" >> "$GITHUB_ENV"
+
+      - name: 构建 iOS（不签名）
+        # --no-codesign：没有 Apple 开发者账号 / 签名证书，只验证编译。
+        # 产物是未签名的 .app，不能装到真机。
+        # 注：iOS 工程用 Swift Package Manager（Flutter 3.50 模板），没有 Podfile。
+        run: flutter build ios --release --no-codesign
+
+      - name: 打包为未签名 ipa
+        run: |
+          cd build/ios/iphoneos
+          mkdir -p Payload
+          cp -R Runner.app Payload/
+          zip -qry "call-assistant-${APP_VERSION}-ios-unsigned.ipa" Payload
+          rm -rf Payload
+          ls -lh call-assistant-*.ipa
+
+      - name: 上传 iOS 产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-ios
+          path: build/ios/iphoneos/call-assistant-*.ipa
+          retention-days: 1
+          if-no-files-found: error
+
+  # ============================================================
   # 汇总发布：等两端都构建完，统一创建 GitHub Release
   # ============================================================
   publish:
     name: 创建 GitHub Release
-    needs: [release-android, release-windows]
+    needs: [release-android, release-windows, release-ios]
     runs-on: ubuntu-latest
     permissions:
       contents: write
