@@ -1,5 +1,53 @@
 # 更新日志
 
+## v1.2.10
+
+### 新增
+
+- **iOS 平台骨架（播放端）**：`flutter create --platforms=ios` 生成 `ios/` 工程，
+  `Info.plist` 加麦克风 / 本地网络权限说明。iOS 系统不提供普通电话监听能力，
+  因此只做「播放端」：双机联动播放端 / TTS / ASR / 话术名单 / Live2D（待验证）
+- **CI 加 iOS 构建 job**（`macos-latest` + `flutter build ios --no-codesign`）：
+  仓库转 public 后 macOS runner 免费，用于持续验证 iOS 编译
+- **TTS 合成语言可切换**（中文 / 英文 / 日文）：优先级 设置 > 模型目录`lang.txt` > 默认 zh
+- **运行日志按天落盘**：`<数据根>/logs/prompt_link_<日期>.log`，保留 7 天；
+  日志卡片右上角加导出按钮。native 崩溃后内存日志会丢，落盘后仍可查
+- **局域网协议层测试**：`test/lan_link_test.dart`，12 个用例（编解码往返 /
+  非法输入 / 老版本兼容），测试总数 91 → 103
+
+### 修复
+
+- **VITS / Matcha 合成语音闪退**（小米 15 Pro）：上次只给 Kokoro 加了前置校验，
+  VITS / Matcha 缺 `espeak-ng-data` 或 `lexicon` 时同样会被 sherpa 的 `exit(-1)` 杀进程；
+  改为三种架构统一校验（缺字段返回 null + 明确原因，绝不调 native）
+- **`flutter_live2d` 改成 path 依赖**（`plugins/flutter_live2d`）：
+  补丁打在自己的仓库里，不再依赖 pub cache —— 否则每次 `pub get` 重装 / 清缓存 /
+  换机器 / CI 构建都可能丢补丁，表现为 Android 原生数字人白屏
+- **AGP 9 适配**：`com.android.library` 版本声明补进 `pluginManagement`、
+  插件 `build.gradle.kts` 迁移新 DSL（`kotlinOptions` → `kotlin { compilerOptions }`、
+  `packagingOptions` → `packaging`、删 `sourceSets.java.srcDirs`）、
+  `extensions.configure` 显式构造 `Action`（Kotlin 2.4 不再自动 SAM 转换）
+- **`tool/patch_live2d_plugin.dart` 路径解析**：`rootUri` 相对 `.dart_tool/`，
+  之前用项目根拼接 → 找不到 `plugins/flutter_live2d` → 回退 pub cache（CI 上会 `exit 1`）
+
+### 变更
+
+- **底部弹窗样式统一**：新增 `showAppSheet()` / `AppSheetTitle()`（圆角 20 / 白底 /
+  标题 15 w700 / 水平内边距 20），8 处 `showModalBottomSheet` 收敛，删掉各自重复的
+  `showDragHandle`
+- **`--split-per-abi` 拆 ABI**：单包 144MB → arm64-v8a 59MB（手机/平板只用这个）
+- **Windows 构建的 `nuget` 提示**：`flutter_live2d_windows` 的 `example` 下 240MB
+  `ephemeral` 已清理；`.gitignore` 补 `android/build/`、`plugins/*/android/build/`、
+  `plugins/*/android/.gradle/`
+
+### 工程
+
+- **Flutter 3.50.1 → 3.50.3**（Dart 3.14.3）；CI 三处 `flutter-version` 同步
+- **CI 加 `release-ios` job**（5 个 job：ci / release-android / release-windows /
+  release-ios / publish）；`publish` 的 `needs` 包含 iOS
+- 清理误提交的构建产物（`android/build/reports/problems/problems-report.html`、0 字节 `arm64-v8a`）
+- `.vscode/settings.json` 关掉 Gradle for Java 扩展的自动扫描（消除误报的错误）
+
 ## v1.2.9
 
 ### 修复
